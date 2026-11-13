@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>العدّاد</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #ffffff);
+      --text: var(--tg-theme-text-color, #111114);
+      --hint: var(--tg-theme-hint-color, #8a8a90);
+      --accent: var(--tg-theme-button-color, #2481cc);
+      --on-accent: var(--tg-theme-button-text-color, #ffffff);
+      --surface: var(--tg-theme-secondary-bg-color, #f1f1f5);
+      --off: rgba(138, 138, 144, 0.28);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      font-family: "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      padding: 16px 20px calc(24px + env(safe-area-inset-bottom));
+      -webkit-user-select: none; user-select: none;
+    }
+
+    /* الهيدر */
+    header { display: flex; align-items: center; gap: 12px; }
+    .avatar {
+      width: 40px; height: 40px; border-radius: 50%;
+      background: var(--accent); color: var(--on-accent);
+      display: grid; place-items: center;
+      font-weight: 600; font-size: 17px; flex: none;
+    }
+    .who { line-height: 1.35; min-width: 0; }
+    .who b { display: block; font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .who span { font-size: 13px; color: var(--hint); }
+
+    /* الحلقة: كل خانة = عدّة واحدة */
+    main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; }
+    .ring { position: relative; width: min(78vw, 300px); aspect-ratio: 1; }
+    .ring svg { width: 100%; height: 100%; display: block; }
+    .seg { fill: none; stroke: var(--off); stroke-width: 13; transition: stroke 160ms ease; }
+    .seg.on { stroke: var(--accent); }
+    .center {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      pointer-events: none;
+    }
+    .num { font-size: clamp(64px, 22vw, 92px); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+    .sub { margin-top: 8px; font-size: 15px; color: var(--hint); }
+    [data-done="true"] .num, [data-done="true"] .sub { color: var(--accent); }
+
+    /* الأزرار */
+    .controls { display: flex; align-items: center; gap: 16px; }
+    .round {
+      border: 0; cursor: pointer; font-family: inherit;
+      border-radius: 50%; display: grid; place-items: center;
+      transition: transform 120ms ease, opacity 120ms ease;
+    }
+    .round:active { transform: scale(0.94); }
+    .round:disabled { opacity: 0.35; cursor: default; transform: none; }
+    .minus { width: 56px; height: 56px; background: var(--surface); color: var(--text); }
+    .plus  { width: 88px; height: 88px; background: var(--accent); color: var(--on-accent); }
+    .round svg { width: 28px; height: 28px; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; fill: none; }
+    .plus svg { width: 38px; height: 38px; }
+
+    /* الهدف */
+    .goal { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .goal-label { font-size: 13px; color: var(--hint); }
+    .seg-ctl { display: inline-flex; background: var(--surface); border-radius: 12px; padding: 3px; }
+    .seg-ctl button {
+      border: 0; background: transparent; color: var(--text);
+      font: 500 15px/1 inherit; font-family: inherit;
+      padding: 9px 20px; border-radius: 9px; cursor: pointer;
+      transition: background 140ms ease, color 140ms ease;
+    }
+    .seg-ctl button[aria-checked="true"] { background: var(--bg); box-shadow: 0 1px 3px rgba(0,0,0,0.12); font-weight: 600; }
+    .reset { border: 0; background: none; color: var(--hint); font: 500 14px inherit; font-family: inherit; padding: 6px 10px; cursor: pointer; }
+
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+    @media (max-height: 620px) { main { gap: 16px; } .plus { width: 72px; height: 72px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="avatar" id="avatar">؟</div>
+    <div class="who">
+      <b id="name">أهلاً بيك</b>
+      <span>عدّاد يومي</span>
+    </div>
+  </header>
+
+  <main>
+    <div class="ring" id="ring" data-done="false" role="img" aria-live="polite">
+      <svg viewBox="0 0 300 300" id="svg" aria-hidden="true"></svg>
+      <div class="center">
+        <div class="num" id="num">0</div>
+        <div class="sub" id="sub">من 10</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="round minus" id="dec" aria-label="إنقاص واحد">
+        <svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>
+      </button>
+      <button class="round plus" id="inc" aria-label="زيادة واحد">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button class="round minus" id="rst" aria-label="تصفير" style="visibility:hidden" disabled></button>
+    </div>
+
+    <div class="goal">
+      <span class="goal-label" id="goal-label">الهدف</span>
+      <div class="seg-ctl" role="radiogroup" aria-labelledby="goal-label" id="goals"></div>
+      <button class="reset" id="reset">تصفير العدّاد</button>
+    </div>
+  </main>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp;
+    const GOALS = [10, 25, 50];
+    let goal = 10, count = 0;
+
+    // حفظ الحالة على الجهاز (اختياري، بدونه التطبيق بيشتغل عادي)
+    const store = {
+      get() { try { return JSON.parse(localStorage.getItem("counter") || "null"); } catch (e) { return null; } },
+      set() { try { localStorage.setItem("counter", JSON.stringify({ count, goal })); } catch (e) {} }
+    };
+    const saved = store.get();
+    if (saved) { count = Math.max(0, saved.count | 0); goal = GOALS.includes(saved.goal) ? saved.goal : 10; }
+
+    // تيلجرام
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      try { tg.setHeaderColor("bg_color"); tg.setBackgroundColor("bg_color"); } catch (e) {}
+      const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
+      if (u) {
+        document.getElementById("name").textContent = [u.first_name, u.last_name].filter(Boolean).join(" ");
+        document.getElementById("avatar").textContent = (u.first_name || "؟").charAt(0);
+      }
+      tg.MainButton.onClick(() => tg.sendData(JSON.stringify({ count, goal })));
+      tg.MainButton.show();
+    }
+    const haptic = (kind) => { try { tg.HapticFeedback.impactOccurred(kind); } catch (e) {} };
+    const notify = (kind) => { try { tg.HapticFeedback.notificationOccurred(kind); } catch (e) {} };
+    const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    // رسم الحلقة: عدد الخانات = الهدف
+    const svg = document.getElementById("svg");
+    const NS = "http://www.w3.org/2000/svg";
+    function buildRing() {
+      svg.innerHTML = "";
+      const cx = 150, cy = 150, r = 130;
+      const gap = goal <= 10 ? 5 : goal <= 25 ? 3.2 : 2;
+      const step = 360 / goal;
+      const pt = (deg) => {
+        const a = deg * Math.PI / 180;
+        return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+      };
+      for (let i = 0; i < goal; i++) {
+        const a0 = -90 + i * step + gap / 2;
+        const a1 = -90 + (i + 1) * step - gap / 2;
+        const [x0, y0] = pt(a0), [x1, y1] = pt(a1);
+        const p = document.createElementNS(NS, "path");
+        p.setAttribute("d", `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`);
+        p.setAttribute("class", "seg");
+        svg.appendChild(p);
+      }
+    }
+
+    function render(bump) {
+      const segs = svg.children;
+      for (let i = 0; i < segs.length; i++) segs[i].classList.toggle("on", i < count);
+
+      const done = count >= goal;
+      const over = count - goal;
+      document.getElementById("ring").dataset.done = String(done);
+      const num = document.getElementById("num");
+      num.textContent = count;
+      document.getElementById("sub").textContent = done
+        ? (over > 0 ? `الهدف اتحقق (+${over})` : "الهدف اتحقق")
+        : `من ${goal}`;
+      document.getElementById("ring").setAttribute("aria-label", `${count} من ${goal}`);
+      document.getElementById("dec").disabled = count === 0;
+      document.getElementById("reset").style.visibility = count === 0 ? "hidden" : "visible";
+
+      document.querySelectorAll("#goals button").forEach((b) =>
+        b.setAttribute("aria-checked", String(Number(b.dataset.v) === goal)));
+
+      if (tg) tg.MainButton.setText(count ? `إرسال النتيجة (${count})` : "إرسال النتيجة");
+      if (bump && !reduceMotion) num.animate(
+        [{ transform: "scale(1.1)" }, { transform: "scale(1)" }],
+        { duration: 180, easing: "ease-out" });
+      store.set();
+    }
+
+    // اختيار الهدف
+    const goalsEl = document.getElementById("goals");
+    GOALS.forEach((g) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.dataset.v = g; b.textContent = g;
+      b.setAttribute("role", "radio");
+      b.onclick = () => { if (g === goal) return; goal = g; haptic("light"); buildRing(); render(); };
+      goalsEl.appendChild(b);
+    });
+
+    document.getElementById("inc").onclick = () => {
+      count++;
+      if (count === goal) notify("success"); else haptic("light");
+      render(true);
+    };
+    document.getElementById("dec").onclick = () => { if (count > 0) { count--; haptic("light"); render(true); } };
+    document.getElementById("reset").onclick = () => { count = 0; haptic("medium"); render(true); };
+
+    buildRing();
+    render();
+  </script>
+</body>
+</html>
