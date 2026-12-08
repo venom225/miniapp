@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="settings"
+        android:enabled="true"
+        android:shortcutShortLabel="@string/settings"
+        android:shortcutLongLabel="@string/settings">
+        <intent
+            android:action="com.duckqueue.app.OPEN_SETTINGS"
+            android:targetPackage="com.duckqueue.app"
+            android:targetClass="com.duckqueue.app.MainActivity" />
+    </shortcut>
+</shortcuts>
